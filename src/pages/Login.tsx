@@ -2,7 +2,7 @@ import { useState } from "react";
 import { supabase, isConfigured } from "../lib/supabase";
 import { Field } from "../components/ui";
 
-const EMAIL_REDIRECT_URL = 'https://sistema-de-gastos-e-ingresos.vercel.app/'
+const EMAIL_REDIRECT_URL = "https://sistema-de-gastos-e-ingresos.vercel.app/";
 
 export default function Login() {
   const [mode, setMode] = useState<"in" | "up">("in");
@@ -30,10 +30,10 @@ export default function Login() {
               emailRedirectTo: EMAIL_REDIRECT_URL,
               data: { display_name: name.trim() || undefined },
             },
-          })
-    setBusy(false)
+          });
+    setBusy(false);
     if (error) {
-      const t = traducir(error.message);
+      const t = traducir(error.status ?? 0, error.message);
       // Si el correo quedó sin confirmar, permite reenviar el enlace con el correo corregido
       if (
         /email not confirmed/i.test(error.message) ||
@@ -57,16 +57,23 @@ export default function Login() {
   };
 
   async function resendConfirmation() {
-    setBusy(true)
-    setMsg(null)
+    setBusy(true);
+    setMsg(null);
     const { error } = await supabase.auth.resend({
-      type: 'signup',
+      type: "signup",
       email,
       options: { emailRedirectTo: EMAIL_REDIRECT_URL },
-    })
-    setBusy(false)
-    if (error) return setMsg({ type: 'error', text: traducir(error.message) })
-    setMsg({ type: 'ok', text: `Reenviamos el correo de confirmación a ${email}. Revisa tu bandeja (o spam) y luego inicia sesión.` })
+    });
+    setBusy(false);
+    if (error)
+      return setMsg({
+        type: "error",
+        text: traducir(error.status ?? 0, error.message),
+      });
+    setMsg({
+      type: "ok",
+      text: `Reenviamos el correo de confirmación a ${email}. Revisa tu bandeja (o spam) y luego inicia sesión.`,
+    });
   }
 
   return (
@@ -155,7 +162,15 @@ export default function Login() {
   );
 }
 
-function traducir(m: string) {
+function traducir(status: number, m: string) {
+  // Límite de tasa de Supabase (429): demasiados intentos seguidos de signup o reenvío
+  if (
+    status === 429 ||
+    /too many requests/i.test(m) ||
+    /over_email_send_rate_limit/i.test(m) ||
+    /over_request_rate_limit/i.test(m)
+  )
+    return "Demasiados intentos seguidos. Espera 1–2 minutos y vuelve a intentar (es una protección de Supabase contra abuso).";
   if (/invalid login/i.test(m)) return "Correo o contraseña incorrectos.";
   if (/already registered/i.test(m))
     return 'Ese correo ya tiene cuenta. Si no llegó la confirmación, prueba con "Reenviar" o usa otro correo para crear la cuenta.';
