@@ -22,7 +22,7 @@ const TABS = [
 
 function Shell() {
   const { session, authReady, error } = useApp()
-  if (!authReady) return <div className="splash"><span className="logo-dot" /></div>
+  if (!authReady) return <div className="splash"><img src="/logo.png" alt="Mi Presupuesto" className="brand-logo splash-logo" /></div>
   if (!session) return <Login />
   return (
     <div className="app">

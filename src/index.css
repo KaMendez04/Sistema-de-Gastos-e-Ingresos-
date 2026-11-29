@@ -624,8 +624,10 @@ input[type="date"]:hover::-webkit-calendar-picker-indicator {
 .login-brand { display: flex; flex-direction: column; gap: 8px; }
 .login-brand h1 { font-family: var(--display); font-size: 36px; }
 .logo-dot { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, var(--accent-soft), var(--accent)); display: inline-block; }
+.brand-logo { width: 56px; height: 56px; object-fit: contain; display: block; }
 .splash { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
-.splash .logo-dot { animation: pulse 1.2s ease-in-out infinite; }
+.splash .logo-dot, .splash .splash-logo { animation: pulse 1.2s ease-in-out infinite; }
+.splash .splash-logo { width: 72px; height: 72px; }
 @keyframes pulse { 50% { transform: scale(.85); opacity: .6 } }
 
 /* ---------- Tab bar ---------- */

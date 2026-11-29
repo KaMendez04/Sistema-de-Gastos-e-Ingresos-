@@ -26,7 +26,7 @@ export default function Login() {
   return (
     <div className="login">
       <div className="login-brand">
-        <span className="logo-dot" />
+        <img src="/logo.png" alt="Mi Presupuesto" className="brand-logo" />
         <h1>Mi Presupuesto</h1>
         <p className="muted">Tu dinero, en calma. Planea el mes, registra lo real y compara.</p>
       </div>
