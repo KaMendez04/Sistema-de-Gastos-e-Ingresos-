@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Settings } from 'lucide-react'
 import { useApp } from '../state/AppState'
 import { useSummary } from '../state/useSummary'
 import { money } from '../lib/format'
-import { Card, CatIcon, Empty, MonthSwitcher, Progress, Variance } from '../components/ui'
+import { Card, CatIcon, Empty, HelpButton, MonthSwitcher, Progress, Variance } from '../components/ui'
+import { maybeFirstTour } from '../lib/tour'
 import { TransactionForm } from '../components/TransactionForm'
 
 export default function Home() {
@@ -12,6 +13,8 @@ export default function Home() {
   const s = useSummary()
   const nav = useNavigate()
   const [adding, setAdding] = useState(false)
+  const ready = !!s && !!profile
+  useEffect(() => { if (ready) maybeFirstTour() }, [ready])
   if (!s || !profile) return <div className="page"><p className="muted">{loading ? 'Cargando…' : ''}</p></div>
   const cur = profile.base_currency
 
@@ -22,7 +25,10 @@ export default function Home() {
       <header className="home-head">
         <div className="row-between">
           <p className="greeting">Hola{profile.display_name ? `, ${profile.display_name}` : ''}</p>
-          <button className="icon-btn" aria-label="Ajustes" onClick={() => nav('/ajustes')}><Settings size={20} strokeWidth={1.7} /></button>
+          <div className="header-actions">
+            <HelpButton />
+            <button className="icon-btn" data-tour="settings" aria-label="Ajustes" onClick={() => nav('/ajustes')}><Settings size={20} strokeWidth={1.7} /></button>
+          </div>
         </div>
         <MonthSwitcher />
       </header>

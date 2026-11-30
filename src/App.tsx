@@ -1,4 +1,6 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
+import { App as CapApp } from '@capacitor/app'
 import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { BarChart3, Home as HomeIcon, ListChecks, ShoppingBag, Wallet } from 'lucide-react'
 import { AppStateProvider, useApp } from './state/AppState'
@@ -8,6 +10,11 @@ import Movements from './pages/Movements'
 import Plan from './pages/Plan'
 import Purchases from './pages/Purchases'
 import Settings from './pages/Settings'
+import ResetPassword, { isRecoveryUrl } from './pages/ResetPassword'
+import { LockScreen } from './components/LockScreen'
+import { getLockMode, RELOCK_AFTER_MS } from './lib/lock'
+import { syncPurchaseReminders } from './lib/notify'
+import { money, yearOf } from './lib/format'
 
 // Reportes carga los gráficos solo cuando se abre
 const Reports = lazy(() => import('./pages/Reports'))
@@ -20,10 +27,54 @@ const TABS = [
   { to: '/reportes', label: 'Reportes', icon: BarChart3 },
 ]
 
+/** Bloquea la app al abrirla y al volver después de un rato fuera. */
+function useAppLock(active: boolean) {
+  const [locked, setLocked] = useState(() => getLockMode() !== 'off')
+  const leftAt = useRef<number | null>(null)
+  useEffect(() => {
+    if (!active) return
+    const onChange = (isActive: boolean) => {
+      if (!isActive) { leftAt.current = Date.now(); return }
+      if (leftAt.current && Date.now() - leftAt.current > RELOCK_AFTER_MS && getLockMode() !== 'off') setLocked(true)
+      leftAt.current = null
+    }
+    if (Capacitor.isNativePlatform()) {
+      const h = CapApp.addListener('appStateChange', (s) => onChange(s.isActive))
+      return () => { h.then((x) => x.remove()) }
+    }
+    const onVis = () => onChange(document.visibilityState === 'visible')
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [active])
+  return { locked, unlock: () => setLocked(false) }
+}
+
+/** Mantiene al día los avisos de compras planeadas cuando cambia el plan del año actual. */
+function usePurchaseReminders() {
+  const { categories, items, projections, profile, period } = useApp()
+  useEffect(() => {
+    if (!profile || yearOf(period) !== new Date().getFullYear()) return
+    const cur = profile.base_currency
+    syncPurchaseReminders({ categories, items, projections, formatMoney: (n) => money(n, cur) }).catch(() => {})
+  }, [categories, items, projections, profile, period])
+}
+
 function Shell() {
   const { session, authReady, error } = useApp()
+  usePurchaseReminders()
+  // Si se abrió desde el enlace de "Olvidé mi contraseña", primero va la pantalla de contraseña nueva
+  const [recovering, setRecovering] = useState(isRecoveryUrl)
+  useEffect(() => {
+    const onHash = () => { if (isRecoveryUrl()) setRecovering(true) }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+  const { locked, unlock } = useAppLock(!!session)
+  const mode = getLockMode()
   if (!authReady) return <div className="splash"><img src="/logo.png" alt="Mi Presupuesto" className="brand-logo splash-logo" /></div>
+  if (recovering) return <ResetPassword onFinish={() => setRecovering(false)} />
   if (!session) return <Login />
+  if (locked && mode !== 'off') return <LockScreen mode={mode} onUnlock={unlock} />
   return (
     <div className="app">
       {error && <p className="error banner">{error}</p>}

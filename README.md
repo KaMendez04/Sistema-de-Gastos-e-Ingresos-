@@ -53,6 +53,11 @@ Verde = mejor de lo proyectado · Rosa = peor.
 - **Impuesto en factura** (tipo IVA): marca un ingreso como gravable y define el % por mes;
   la app suma el impuesto cobrado y, si quieres, lo agrega automáticamente al rubro donde lo pagas.
 - **Temas**: Claro, Oscuro, Natural (neutros cálidos), Rústico (beige, azul empolvado y pizarra) y Personalizado (eliges fondo, tarjetas, texto y acento).
+- **Guía paso a paso**: la primera vez se muestra un recorrido, y cada pantalla tiene un botón **?** para verlo de nuevo (hecho con [driver.js](https://driverjs.com), licencia MIT).
+- **Bloqueo**: con la huella, cara, PIN o patrón del celular, o con un PIN propio de la app. Se configura por dispositivo y nunca sale del teléfono.
+- **Recordatorios** (opcionales): anotar los movimientos cada día a la hora que elijas, inicio y cierre de mes, y el día 1 las compras planeadas de ese mes. Son notificaciones locales: las programa el celular, sin servidores.
+- **Tus datos**: descarga todo en Excel (una hoja por tabla) o CSV, y elimina tu cuenta con todos sus datos desde Ajustes.
+- **Términos y privacidad** dentro de la app, con el aviso de que es una herramienta de organización y **no** asesoría financiera.
 
 ---
 
@@ -67,10 +72,22 @@ Verde = mejor de lo proyectado · Rosa = peor.
 ### 2. Base de datos
 
 1. Crea un proyecto en Supabase.
-2. Abre **SQL Editor** y ejecuta, en orden, [`0001_init.sql`](supabase/migrations/0001_init.sql) y [`0002_grants.sql`](supabase/migrations/0002_grants.sql).
+2. Abre **SQL Editor** y ejecuta, en orden, [`0001_init.sql`](supabase/migrations/0001_init.sql) y [`0002_grants.sql`](supabase/migrations/0002_grants.sql) y [`0003_delete_account.sql`](supabase/migrations/0003_delete_account.sql) (permite que cada persona borre su propia cuenta desde la app).
    Esto crea las tablas, la seguridad por usuario (RLS) y las categorías iniciales que recibe cada cuenta nueva.
 3. En **Authentication → Providers** deja activo *Email*. Si no quieres confirmar correos al registrarte,
    desactiva *Confirm email*.
+
+### 2.1 Correo para restablecer la contraseña
+
+1. En **Authentication → URL Configuration**, pon tu dirección web en **Site URL** y agrega
+   `https://TU-APP/#/restablecer` en **Redirect URLs**.
+2. En **Authentication → Emails → Templates → Reset Password**, pega el contenido de
+   [`supabase/templates/reset_password.html`](supabase/templates/reset_password.html)
+   (asunto sugerido: *Restablece tu contraseña · Mi Presupuesto*).
+3. Opcional: en **Authentication → Sign In / Providers → Email**, sube la longitud mínima de contraseña a 8.
+
+Las contraseñas nuevas deben tener de 8 a 30 caracteres, una mayúscula, una minúscula, un número y un carácter especial.
+También se puede cambiar la contraseña desde **Ajustes → Seguridad**.
 
 ### 3. Variables de entorno
 
@@ -148,3 +165,9 @@ Este repositorio **no contiene datos personales**: no hay montos, nombres ni inf
 financiera de nadie en el código. Todo lo que registras vive solo en tu proyecto de Supabase,
 protegido por tu cuenta. El archivo `.gitignore` excluye `.env` y hojas de cálculo (`.xlsx`, `.csv`)
 para que no se suban por accidente.
+
+Dentro de la app, cada cuenta solo puede ver y cambiar sus propios datos (Row Level Security).
+No hay anuncios ni rastreo, y los datos no se venden ni se comparten. El texto completo está en
+**Ajustes → Términos y privacidad**.
+
+> Mi Presupuesto es una herramienta de organización personal. No es asesoría financiera, contable ni legal.

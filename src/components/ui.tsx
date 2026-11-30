@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  BookOpen, Car, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, Coffee, Gift, GraduationCap, Heart, Home, PiggyBank,
+  BookOpen, Car, Check, ChevronDown, CircleHelp, ChevronLeft, ChevronRight, Circle, Coffee, Gift, GraduationCap, Heart, Home, PiggyBank,
   Plane, Receipt, Shield, ShoppingBag, Sparkles, Wallet, X, Smartphone, Dumbbell, PawPrint, Briefcase, type LucideIcon,
 } from 'lucide-react'
 import { useApp } from '../state/AppState'
 import { addMonths, money, periodLabel } from '../lib/format'
+import { useLocation } from 'react-router-dom'
+import { hasTour, startTour } from '../lib/tour'
 
 export const ICONS: Record<string, LucideIcon> = {
   wallet: Wallet, receipt: Receipt, 'shopping-bag': ShoppingBag, 'piggy-bank': PiggyBank, shield: Shield,
@@ -234,7 +236,10 @@ export function PageHeader({ title, subtitle, right }: { title: string; subtitle
         {subtitle && <p className="eyebrow">{subtitle}</p>}
         <h1>{title}</h1>
       </div>
-      {right}
+      <div className="header-actions">
+        <HelpButton />
+        {right}
+      </div>
     </header>
   )
 }
@@ -250,5 +255,17 @@ export function Segmented<T extends string>({ value, options, onChange }: {
         </button>
       ))}
     </div>
+  )
+}
+
+/** Botón "?" que abre la guía paso a paso de la pantalla actual. */
+export function HelpButton() {
+  const { pathname } = useLocation()
+  if (!hasTour(pathname)) return null
+  return (
+    <button className="icon-btn" data-tour="help" aria-label="Ver guía de esta pantalla"
+      onClick={() => startTour(pathname)}>
+      <CircleHelp size={20} strokeWidth={1.7} />
+    </button>
   )
 }
