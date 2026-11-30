@@ -7,6 +7,32 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#FBF8F6" />
     <title>Mi Presupuesto</title>
+    <script>
+      (function () {
+        var BG = { light: '#FBF8F6', dark: '#151214', palette1: '#F5F3EE', palette2: '#F4EDE4' };
+        var DARK = { dark: true };
+        var theme = null, custom = null;
+        try {
+          var raw = localStorage.getItem('mp.theme');
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            theme = parsed && parsed.theme;
+            custom = parsed && parsed.custom;
+          }
+        } catch (e) {}
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        var bg = theme === 'custom' && custom && custom.bg ? custom.bg : (BG[theme] || BG.light);
+        var isDark = theme === 'custom' && custom ? !!custom.dark : !!DARK[theme];
+        var r = document.documentElement;
+        r.style.setProperty('--bg', bg);
+        r.style.backgroundColor = bg;
+        r.style.colorScheme = isDark ? 'dark' : 'light';
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', bg);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

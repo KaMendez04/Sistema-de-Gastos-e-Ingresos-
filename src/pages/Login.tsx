@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { supabase, isConfigured } from "../lib/supabase";
-import { Field } from "../components/ui";
+import { Field, Segmented } from "../components/ui";
 
 const EMAIL_REDIRECT_URL = "https://sistema-de-gastos-e-ingresos.vercel.app/";
 
@@ -9,72 +10,91 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
-  const [msg, setMsg] = useState<{ type: "error" | "ok"; text: string } | null>(
-    null,
-  );
-  const [resend, setResend] = useState(false); // correo sin confirmar: ofrece reenviar
+  const [msg, setMsg] = useState<{ type: "error" | "ok"; text: string } | null>(null);
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+      return setMsg({ type: "error", text: "Escribe un correo válido." });
+    }
+    if (mode === "up" && password !== confirmPassword) {
+      return setMsg({ type: "error", text: "Las contraseñas no coinciden." });
+    }
     setBusy(true);
     setMsg(null);
-    setResend(false);
-    const { error } =
-      mode === "in"
-        ? await supabase.auth.signInWithPassword({ email, password })
-        : await supabase.auth.signUp({
-            email,
-            password,
-            options: {
-              emailRedirectTo: EMAIL_REDIRECT_URL,
-              data: { display_name: name.trim() || undefined },
-            },
-          });
+
+    try {
+      if (mode === "in") {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+        if (error) {
+          console.error("SignIn error:", error);
+          return setMsg({ type: "error", text: traducir(error.status ?? 0, error.message, "signin") });
+        }
+      } else {
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: { data: { display_name: name.trim() || undefined } },
+        });
+        if (error && !/already registered/i.test(error.message)) {
+          console.error("SignUp error:", error);
+          return setMsg({ type: "error", text: traducir(error.status ?? 0, error.message, "signup") });
+        }
+        // Con la confirmación de correo desactivada, Supabase ya trae la sesión
+        // y la app entra sola. Si no la trae (o el correo ya existía), se pasa
+        // directo a "Entrar" con los datos escritos.
+        if (data?.session) return;
+        setMode("in");
+        setConfirmPassword("");
+        setEmail(cleanEmail);
+        const { error: signInError } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
+        if (signInError && !/email not confirmed/i.test(signInError.message)) {
+          setMsg({ type: "error", text: traducir(signInError.status ?? 0, signInError.message, "signin") });
+        }
+      }
+    } catch (err) {
+      console.error("Auth exception:", err);
+      setMsg({
+        type: "error",
+        text: "No se pudo conectar con el servidor. Revisa tu conexión a internet e intenta de nuevo.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function forgotPassword() {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+      return setMsg({ type: "error", text: "Escribe tu correo primero y luego toca \"Olvidé mi contraseña\"." });
+    }
+    setBusy(true);
+    setMsg(null);
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo: EMAIL_REDIRECT_URL,
+    });
     setBusy(false);
     if (error) {
-      const t = traducir(error.status ?? 0, error.message);
-      // Si el correo quedó sin confirmar, permite reenviar el enlace con el correo corregido
-      if (
-        /email not confirmed/i.test(error.message) ||
-        /not confirmed/i.test(t)
-      )
-        setResend(true);
-      return setMsg({ type: "error", text: t });
+      console.error("Reset error:", error);
+      return setMsg({ type: "error", text: traducir(error.status ?? 0, error.message, "email") });
     }
     setMsg({
       type: "ok",
-      text: "Cuenta creada. Si te pide confirmar el correo, revisa tu bandeja y luego inicia sesión. ¿Te equivocaste de correo? Edítalo aquí y crea la cuenta de nuevo.",
+      text: `Te enviamos un enlace para restablecer tu contraseña a ${cleanEmail}. Revisa tu bandeja (o spam).`,
     });
   }
 
-  // Al corregir cualquier dato, se limpia el mensaje para reintentar sin fricción
   const reset = () => {
-    if (msg) {
-      setMsg(null);
-      setResend(false);
-    }
+    if (msg) setMsg(null);
   };
-
-  async function resendConfirmation() {
-    setBusy(true);
-    setMsg(null);
-    const { error } = await supabase.auth.resend({
-      type: "signup",
-      email,
-      options: { emailRedirectTo: EMAIL_REDIRECT_URL },
-    });
-    setBusy(false);
-    if (error)
-      return setMsg({
-        type: "error",
-        text: traducir(error.status ?? 0, error.message),
-      });
-    setMsg({
-      type: "ok",
-      text: `Reenviamos el correo de confirmación a ${email}. Revisa tu bandeja (o spam) y luego inicia sesión.`,
-    });
-  }
 
   return (
     <div className="login">
@@ -94,6 +114,18 @@ export default function Login() {
       )}
 
       <form className="card form" onSubmit={submit}>
+        <Segmented<"in" | "up">
+          value={mode}
+          onChange={(v) => {
+            setMode(v);
+            reset();
+          }}
+          options={[
+            { value: "in", label: "Entrar" },
+            { value: "up", label: "Crear cuenta" },
+          ]}
+        />
+
         {mode === "up" && (
           <Field label="¿Cómo te llamamos?">
             <input
@@ -115,66 +147,107 @@ export default function Login() {
               setEmail(e.target.value);
               reset();
             }}
+            placeholder="tu@correo.com"
             autoComplete="email"
           />
         </Field>
         <Field label="Contraseña">
-          <input
-            type="password"
-            required
-            minLength={6}
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              reset();
-            }}
-            autoComplete={mode === "in" ? "current-password" : "new-password"}
-          />
+          <div className="password-wrap">
+            <input
+              type={showPassword ? "text" : "password"}
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                reset();
+              }}
+              placeholder="Mínimo 6 caracteres"
+              autoComplete={mode === "in" ? "current-password" : "new-password"}
+            />
+            <button
+              type="button"
+              className="eye-btn"
+              aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+              onClick={() => setShowPassword((v) => !v)}
+            >
+              {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+            </button>
+          </div>
         </Field>
+        {mode === "up" && (
+          <Field label="Confirmar contraseña">
+            <div className="password-wrap">
+              <input
+                type={showConfirm ? "text" : "password"}
+                required
+                minLength={6}
+                value={confirmPassword}
+                onChange={(e) => {
+                  setConfirmPassword(e.target.value);
+                  reset();
+                }}
+                placeholder="Repite la contraseña"
+                autoComplete="new-password"
+              />
+              <button
+                type="button"
+                className="eye-btn"
+                aria-label={showConfirm ? "Ocultar contraseña" : "Mostrar contraseña"}
+                onClick={() => setShowConfirm((v) => !v)}
+              >
+                {showConfirm ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </div>
+          </Field>
+        )}
+        {mode === "in" && (
+          <button type="button" className="link-btn" disabled={busy} onClick={forgotPassword}>
+            Olvidé mi contraseña
+          </button>
+        )}
         {msg && (
           <p className={msg.type === "error" ? "error" : "ok"}>{msg.text}</p>
         )}
-        {resend && (
-          <button
-            type="button"
-            className="btn soft"
-            disabled={busy}
-            onClick={resendConfirmation}
-          >
-            Reenviar correo de confirmación
-          </button>
-        )}
         <button className="btn primary" disabled={busy}>
           {busy ? "Un momento…" : mode === "in" ? "Entrar" : "Crear cuenta"}
-        </button>
-        <button
-          type="button"
-          className="btn ghost"
-          onClick={() => {
-            setMode(mode === "in" ? "up" : "in");
-            reset();
-          }}
-        >
-          {mode === "in" ? "¿Primera vez? Crea tu cuenta" : "Ya tengo cuenta"}
         </button>
       </form>
     </div>
   );
 }
 
-function traducir(status: number, m: string) {
-  // Límite de tasa de Supabase (429): demasiados intentos seguidos de signup o reenvío
+function traducir(status: number, m: string, ctx: "signin" | "signup" | "email" = "email") {
+  if (
+    /over_email_send_rate_limit/i.test(m) ||
+    (status === 429 && ctx === "email")
+  ) {
+    return "Se alcanzó el límite temporal de correos de Supabase (2 por hora en el plan gratuito). Espera unos minutos e intenta de nuevo.";
+  }
   if (
     status === 429 ||
     /too many requests/i.test(m) ||
-    /over_email_send_rate_limit/i.test(m) ||
     /over_request_rate_limit/i.test(m)
-  )
-    return "Demasiados intentos seguidos. Espera 1–2 minutos y vuelve a intentar (es una protección de Supabase contra abuso).";
+  ) {
+    if (ctx === "signin") {
+      return "Demasiados intentos en poco tiempo. Espera unos minutos e intenta de nuevo.";
+    }
+    return "Demasiadas solicitudes en poco tiempo. Espera unos minutos e intenta de nuevo.";
+  }
   if (/invalid login/i.test(m)) return "Correo o contraseña incorrectos.";
   if (/already registered/i.test(m))
-    return 'Ese correo ya tiene cuenta. Si no llegó la confirmación, prueba con "Reenviar" o usa otro correo para crear la cuenta.';
+    return "Ese correo ya tiene cuenta. Inicia sesión.";
   if (/email not confirmed/i.test(m))
     return "Confirma tu correo antes de entrar.";
+  if (/unable to validate email/i.test(m) || /invalid format/i.test(m))
+    return "El formato del correo no es válido. Revisa que no tenga espacios.";
+  if (/password should be/i.test(m) || /weak_password/i.test(m))
+    return "La contraseña debe tener al menos 6 caracteres.";
+  if (/signups not allowed/i.test(m) || /email signups are disabled/i.test(m))
+    return "El registro de nuevas cuentas está deshabilitado en Supabase.";
+  if (/database error saving new user/i.test(m))
+    return "Error en la base de datos al crear el perfil del usuario. Revisa el trigger handle_new_user en Supabase.";
+  if (/failed to fetch/i.test(m) || /network/i.test(m))
+    return "Error de red al conectar con Supabase. Revisa tu conexión.";
   return m;
 }
