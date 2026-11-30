@@ -54,14 +54,14 @@ export async function applyNotifSettings(s: NotifSettings) {
   if (s.daily) {
     const [hour, minute] = s.time.split(':').map(Number)
     list.push({
-      ...base, id: ID_DAILY, title: '¿Cómo te fue hoy? 🌙',
+      ...base, id: ID_DAILY, title: '¿Cómo te fue hoy?',
       body: 'Toma un minuto para anotar lo que gastaste o recibiste.',
       schedule: { on: { hour, minute }, allowWhileIdle: true }, extra: { route: '/movimientos' },
     })
   }
   if (s.month) {
     list.push({
-      ...base, id: ID_MONTH_START, title: 'Empieza un mes nuevo ✨',
+      ...base, id: ID_MONTH_START, title: 'Empieza un mes nuevo',
       body: 'Revisa tu plan del mes: ingresos, gastos y lo que quieres apartar.',
       schedule: { on: { day: 1, hour: 9, minute: 0 }, allowWhileIdle: true }, extra: { route: '/plan' },
     })
@@ -107,7 +107,7 @@ export async function syncPurchaseReminders(data: {
     const names = rows.map((r) => `${r.name} (${data.formatMoney(r.amount)})`)
     list.push({
       ...base, id: ID_PURCHASES_FROM + (m - 1),
-      title: rows.length === 1 ? 'Este mes tienes una compra planeada 🛍️' : `Este mes tienes ${rows.length} compras planeadas 🛍️`,
+      title: rows.length === 1 ? 'Este mes tienes una compra planeada' : `Este mes tienes ${rows.length} compras planeadas`,
       body: names.join(', '),
       largeBody: names.join('\n'),
       schedule: { at, allowWhileIdle: true }, extra: { route: '/compras' },

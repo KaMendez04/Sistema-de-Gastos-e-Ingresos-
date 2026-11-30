@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Archive, Bell, ChevronLeft, ChevronRight, Download, Fingerprint, KeyRound, LogOut, Plus, ShieldCheck, Trash2 } from 'lucide-react'
+import { Archive, Bell, Check, ChevronLeft, ChevronRight, Download, Fingerprint, KeyRound, LogOut, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import { Capacitor } from '@capacitor/core'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../state/AppState'
@@ -221,7 +221,7 @@ function ProfileCard() {
             <Field label="Tipo de cambio"><input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} /></Field>
             <Field label="Impuesto %"><input inputMode="decimal" value={tax} onChange={(e) => setTax(e.target.value)} /></Field>
           </div>
-          <button className="btn soft">{saved ? 'Guardado ✓' : 'Guardar perfil'}</button>
+          <button className="btn soft">{saved ? <><Check size={16} /> Guardado</> : 'Guardar perfil'}</button>
         </form>
       </Card>
     </section>

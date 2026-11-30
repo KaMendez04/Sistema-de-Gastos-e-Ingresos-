@@ -754,3 +754,6 @@ input[type="date"]:hover::-webkit-calendar-picker-indicator {
 .soft-icon.danger { background: var(--negative-soft); color: var(--negative); }
 .soft-icon.ok-icon { background: var(--positive-soft); color: var(--positive); }
 .card.form.center .btn { align-self: stretch; }
+.driver-popover.mp-tour .tour-title { display: inline-flex; align-items: center; gap: 10px; }
+.driver-popover.mp-tour .tour-icon { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--text); }

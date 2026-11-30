@@ -1,5 +1,13 @@
 import { driver, type DriveStep } from 'driver.js'
 import 'driver.js/dist/driver.css'
+import { createElement } from 'react'
+import { flushSync } from 'react-dom'
+import { createRoot } from 'react-dom/client'
+import {
+  ArrowLeftRight, BarChart3, Bell, CalendarDays, ChartColumn, CircleHelp, CopyPlus, Download, Fingerprint, Hand,
+  LayoutList, ListChecks, Palette, PiggyBank, Plus, Receipt, Scale, Settings, ShieldCheck, ShoppingBag, Sparkles,
+  Tags, Wallet, type LucideIcon,
+} from 'lucide-react'
 
 /**
  * Guías paso a paso (driver.js, licencia MIT). Una por pantalla.
@@ -9,7 +17,7 @@ type Step = { el?: string; title: string; text: string }
 
 const TOURS: Record<string, Step[]> = {
   '/': [
-    { title: 'Bienvenida 👋', text: 'Esta app funciona en tres pasos: <b>planeas</b> el mes, <b>registras</b> lo que pasa de verdad y <b>comparas</b>. Te muestro dónde está cada cosa.' },
+    { title: 'Bienvenida', text: 'Esta app funciona en tres pasos: <b>planeas</b> el mes, <b>registras</b> lo que pasa de verdad y <b>comparas</b>. Te muestro dónde está cada cosa.' },
     { el: '.month-switcher', title: 'El mes', text: 'Todo lo que ves es del mes elegido. Usa las flechas para moverte entre meses.' },
     { el: '.hero', title: 'Colchón libre', text: 'Es lo que te sobra después de pagar gastos y apartar para ahorros y metas. Arriba ves lo <b>planeado</b>; abajo, lo <b>real</b>.' },
     { el: '.stats', title: 'Ingresos y gastos', text: 'El total que planeaste recibir y gastar este mes.' },
@@ -57,6 +65,39 @@ const TOURS: Record<string, Step[]> = {
   ],
 }
 
+/** Ícono de cada paso, según su título */
+const ICONS: Record<string, LucideIcon> = {
+  'Bienvenida': Hand, 'El mes': CalendarDays, 'Colchón libre': PiggyBank, 'Ingresos y gastos': Scale,
+  'Tus categorías': Tags, 'Registrar algo': Plus, 'Plan': ListChecks, 'Real': Wallet, 'Compras': ShoppingBag,
+  'Reportes': BarChart3, 'Ajustes': Settings, '¿Dudas?': CircleHelp,
+  'El plan': ListChecks, 'Mes': CalendarDays, 'Categorías': Tags, 'Rubros': LayoutList,
+  'Tipo de cambio e impuesto': ArrowLeftRight, 'Copiar meses': CopyPlus,
+  'Lo real': Wallet, 'Movimientos': Receipt, 'Agregar': Plus,
+  'Compras planeadas': ShoppingBag, 'Resumen': Sparkles, 'Cada compra': Receipt, 'Nueva compra': Plus,
+  'Mes o año': CalendarDays, 'Lo clave': Sparkles, 'Gráfico': ChartColumn,
+  'Apariencia': Palette, 'Seguridad': Fingerprint, 'Recordatorios': Bell, 'Tus datos': Download,
+  'Términos y privacidad': ShieldCheck,
+}
+
+/** Convierte un ícono de lucide en HTML para el título de driver.js */
+const iconCache = new Map<LucideIcon, string>()
+function iconHTML(Icon: LucideIcon) {
+  const cached = iconCache.get(Icon)
+  if (cached) return cached
+  const el = document.createElement('div')
+  const root = createRoot(el)
+  flushSync(() => root.render(createElement(Icon, { size: 18, strokeWidth: 1.8 })))
+  const html = el.innerHTML
+  root.unmount()
+  iconCache.set(Icon, html)
+  return html
+}
+
+function titleHTML(title: string) {
+  const Icon = ICONS[title]
+  return Icon ? `<span class="tour-title"><span class="tour-icon">${iconHTML(Icon)}</span>${title}</span>` : title
+}
+
 const SEEN_KEY = 'mp.tour.seen'
 
 export function hasTour(path: string) { return path in TOURS }
@@ -64,7 +105,7 @@ export function hasTour(path: string) { return path in TOURS }
 export function startTour(path: string, onDone?: () => void) {
   const steps: DriveStep[] = (TOURS[path] ?? [])
     .filter((s) => !s.el || document.querySelector(s.el))
-    .map((s) => ({ element: s.el, popover: { title: s.title, description: s.text } }))
+    .map((s) => ({ element: s.el, popover: { title: titleHTML(s.title), description: s.text } }))
   if (!steps.length) return
   const d = driver({
     steps,

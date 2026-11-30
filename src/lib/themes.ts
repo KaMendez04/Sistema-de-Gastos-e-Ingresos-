@@ -4,7 +4,7 @@ import type { CustomTheme, ThemeName } from './types'
  * Temas de la app. Cada tema es un conjunto de "tokens" de color
  * que se aplican como variables CSS en <html>.
  *
- * 👉 Para cambiar las paletas 1 y 2, edita solo los valores de
+ * Para cambiar las paletas 1 y 2, edita solo los valores de
  *    `palette1` (Natural) y `palette2` (Rústico) aquí abajo.
  */
 export interface ThemeTokens {

@@ -1,4 +1,4 @@
-# Mi Presupuesto 🌸
+# Mi Presupuesto
 
 Una app móvil, sencilla y bonita, para organizar el dinero del mes con el método de **sobres**:
 planeas lo que vas a recibir y gastar, registras lo que realmente pasó, y la app te dice
