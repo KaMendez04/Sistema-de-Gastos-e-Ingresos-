@@ -12,6 +12,7 @@ import { Card, CatIcon, Field, ICONS, PageHeader, Segmented, Select, Sheet } fro
 import { Disclaimer, LegalSheet } from '../components/Legal'
 import { clearLock } from '../lib/lock'
 import { LockChooser } from '../components/LockChooser'
+import { ColorWheel, TimeField } from '../components/Pickers'
 import { exportData, type ExportFormat } from '../lib/exportData'
 import { applyNotifSettings, cancelAllNotifications, ensurePermission, getNotifSettings, notificationsSupported, syncPurchaseReminders, type NotifSettings } from '../lib/notify'
 import { money } from '../lib/format'
@@ -147,7 +148,9 @@ function ColorRow({ label, hint, value, swatches, open, onToggle, onChange }: {
   label: string; hint: string; value: string; swatches: string[]; open: boolean; onToggle: () => void; onChange: (v: string) => void
 }) {
   const [hex, setHex] = useState(value)
+  const [wheel, setWheel] = useState(false)
   useEffect(() => setHex(value), [value])
+  useEffect(() => { if (!open) setWheel(false) }, [open])
   const commitHex = (v: string) => {
     const clean = v.trim().startsWith('#') ? v.trim() : `#${v.trim()}`
     setHex(clean)
@@ -170,11 +173,12 @@ function ColorRow({ label, hint, value, swatches, open, onToggle, onChange }: {
               <button type="button" key={c} className={`color-dot ${c.toLowerCase() === value.toLowerCase() ? 'active' : ''}`}
                 style={{ background: c }} aria-label={c} onClick={() => onChange(c)} />
             ))}
-            <label className="color-dot more" aria-label="Elegir otro color">
+            <button type="button" className={`color-dot more ${wheel ? 'active' : ''}`} aria-label="Elegir otro color"
+              aria-expanded={wheel} onClick={() => setWheel((w) => !w)}>
               <Plus size={14} />
-              <input type="color" value={value} onChange={(e) => onChange(e.target.value.toUpperCase())} />
-            </label>
+            </button>
           </div>
+          {wheel && <ColorWheel value={value} onChange={onChange} />}
           <input className="hex-input" value={hex} maxLength={7} spellCheck={false} autoCapitalize="characters"
             onChange={(e) => commitHex(e.target.value)} placeholder="#RRGGBB" aria-label={`Código de color para ${label}`} />
         </div>
@@ -538,7 +542,7 @@ function RemindersCard() {
         </label>
         {s.daily && (
           <Field label="Hora del recordatorio">
-            <input type="time" value={s.time} onChange={(e) => e.target.value && update({ time: e.target.value })} />
+            <TimeField value={s.time} onChange={(v) => update({ time: v })} />
           </Field>
         )}
         <label className="check">

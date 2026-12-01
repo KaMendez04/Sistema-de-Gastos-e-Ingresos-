@@ -11,6 +11,7 @@ import {
 import type { Frequency, Subscription, Transaction } from '../lib/types'
 import { Card, Empty, Field, Segmented, Select, Sheet } from './ui'
 import { TransactionForm, type TxPreset } from './TransactionForm'
+import { DateField } from './Pickers'
 
 /** Texto corto del próximo cobro: "hoy", "mañana", "en 4 días · 5 dic"… */
 export function chargeText(sub: Subscription, next: { date: string; days: number; overdue: boolean }) {
@@ -218,7 +219,7 @@ function SubscriptionForm({ open, editing, txs, onClose }: {
         </label>
         <Field label={trial ? 'Termina la prueba (primer cobro)' : 'Próximo cobro'}
           hint={frequency === 'monthly' ? 'Después se repite ese mismo día cada mes.' : frequency === 'yearly' ? 'Después se repite esa misma fecha cada año.' : 'Después se repite cada semana.'}>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateField value={date} onChange={setDate} />
         </Field>
         <div className="row-2">
           <Field label="Avisarme"><Select value={remind} onChange={setRemind} options={REMIND_OPTIONS} /></Field>

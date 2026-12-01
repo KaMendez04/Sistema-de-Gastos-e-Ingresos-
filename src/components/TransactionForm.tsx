@@ -5,6 +5,7 @@ import { deleteTransaction, saveTransaction } from '../lib/api'
 import { currencySymbol, money, todayISO } from '../lib/format'
 import type { CategoryKind, Transaction } from '../lib/types'
 import { Field, Segmented, Select, Sheet } from './ui'
+import { DateField } from './Pickers'
 
 export interface TxPreset {
   category_id?: string
@@ -195,18 +196,17 @@ export function TransactionForm({ open, onClose, editing, preset }: {
           </Field>
         )}
 
-        <div className="row-2">
-          <Field label="Fecha">
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </Field>
-          <Field label="Moneda">
-            <Select
-              value={currency}
-              onChange={setCurrency}
-              options={currencies.map((c) => ({ value: c, label: c }))}
-            />
-          </Field>
-        </div>
+        <Field label="Fecha">
+          <DateField value={date} onChange={setDate} quick />
+        </Field>
+        <Field label="Moneda">
+          {currencies.length <= 3 ? (
+            <Segmented<string> value={currency} onChange={setCurrency}
+              options={currencies.map((c) => ({ value: c, label: `${currencySymbol(c).trim()} ${c}` }))} />
+          ) : (
+            <Select value={currency} onChange={setCurrency} options={currencies.map((c) => ({ value: c, label: c }))} />
+          )}
+        </Field>
 
         <Field label="Nota (opcional)">
           <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="¿En qué fue?" />

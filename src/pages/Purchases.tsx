@@ -9,6 +9,7 @@ import type { BudgetItem, Transaction } from '../lib/types'
 import { Card, Empty, Field, PageHeader, Segmented, Sheet } from '../components/ui'
 import { TransactionForm, type TxPreset } from '../components/TransactionForm'
 import { SubscriptionsView } from '../components/Subscriptions'
+import { MonthField } from '../components/Pickers'
 
 interface Row {
   item: BudgetItem
@@ -222,7 +223,7 @@ function PurchaseForm({ open, editing, onClose }: { open: boolean; editing: Row 
             <Field label={`Monto estimado (${editing?.item.currency ?? profile?.base_currency})`}>
               <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="0" />
             </Field>
-            <Field label="¿Para qué mes?"><input type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></Field>
+            <Field label="¿Para qué mes?"><MonthField value={month} onChange={setMonth} /></Field>
           </>
         )}
         {editing && (
