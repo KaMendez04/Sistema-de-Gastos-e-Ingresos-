@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { isStrongPassword } from '../lib/password'
 import { PasswordChecklist, PasswordField } from '../components/PasswordField'
 import { traducir } from './Login'
+import { CoinLogo } from '../components/CoinLogo'
 
 /**
  * Lee los datos que trae el enlace del correo. Soporta:
@@ -88,7 +89,7 @@ export default function ResetPassword({ onFinish }: { onFinish: () => void }) {
   return (
     <div className="login">
       <div className="login-brand">
-        <img src="/logo.png" alt="Mi Presupuesto" className="brand-logo" />
+        <CoinLogo size={96} />
         <h1>Mi Presupuesto</h1>
       </div>
 

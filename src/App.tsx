@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { App as CapApp } from '@capacitor/app'
 import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom'
@@ -12,6 +12,8 @@ import Purchases from './pages/Purchases'
 import Settings from './pages/Settings'
 import ResetPassword, { isRecoveryUrl } from './pages/ResetPassword'
 import { LockScreen } from './components/LockScreen'
+import { CoinLogo } from './components/CoinLogo'
+import Setup, { setupDone } from './pages/Setup'
 import { getLockMode, RELOCK_AFTER_MS } from './lib/lock'
 import { syncPurchaseReminders } from './lib/notify'
 import { money, yearOf } from './lib/format'
@@ -46,7 +48,8 @@ function useAppLock(active: boolean) {
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [active])
-  return { locked, unlock: () => setLocked(false) }
+  const unlock = useCallback(() => setLocked(false), [])
+  return { locked, unlock }
 }
 
 /** Mantiene al día los avisos de compras planeadas cuando cambia el plan del año actual. */
@@ -71,9 +74,22 @@ function Shell() {
   }, [])
   const { locked, unlock } = useAppLock(!!session)
   const mode = getLockMode()
-  if (!authReady) return <div className="splash"><img src="/logo.png" alt="Mi Presupuesto" className="brand-logo splash-logo" /></div>
+
+  // Si la persona acaba de iniciar sesión con su correo, no se le pide además el bloqueo
+  const hadSession = useRef<boolean | null>(null)
+  useEffect(() => {
+    if (!authReady) return
+    if (hadSession.current === false && session) unlock()
+    hadSession.current = !!session
+  }, [authReady, session, unlock])
+
+  // Configuración inicial (estilo y bloqueo): lo primero después de iniciar sesión
+  const [setupOk, setSetupOk] = useState(false)
+
+  if (!authReady) return <div className="splash"><CoinLogo size={110} className="splash-logo" /></div>
   if (recovering) return <ResetPassword onFinish={() => setRecovering(false)} />
   if (!session) return <Login />
+  if (!setupOk && !setupDone(session.user.id)) return <Setup onDone={() => { setSetupOk(true); unlock() }} />
   if (locked && mode !== 'off') return <LockScreen mode={mode} onUnlock={unlock} />
   return (
     <div className="app">

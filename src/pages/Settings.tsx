@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Archive, Bell, Check, ChevronLeft, ChevronRight, Download, Fingerprint, KeyRound, LogOut, Plus, ShieldCheck, Trash2 } from 'lucide-react'
+import { Archive, Bell, Check, ChevronLeft, ChevronRight, Download, KeyRound, LogOut, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import { Capacitor } from '@capacitor/core'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../state/AppState'
@@ -10,7 +10,8 @@ import { CATEGORY_COLORS, DEFAULT_CUSTOM, THEMES, buildCustom } from '../lib/the
 import type { Category, CategoryKind, CustomTheme, Direction, ThemeName } from '../lib/types'
 import { Card, CatIcon, Field, ICONS, PageHeader, Segmented, Select, Sheet } from '../components/ui'
 import { Disclaimer, LegalSheet } from '../components/Legal'
-import { clearLock, deviceLockInfo, getLockMode, setDeviceLock, setPinLock, unlockWithDevice, type LockMode } from '../lib/lock'
+import { clearLock } from '../lib/lock'
+import { LockChooser } from '../components/LockChooser'
 import { exportData, type ExportFormat } from '../lib/exportData'
 import { applyNotifSettings, cancelAllNotifications, ensurePermission, getNotifSettings, notificationsSupported, syncPurchaseReminders, type NotifSettings } from '../lib/notify'
 import { money } from '../lib/format'
@@ -318,52 +319,16 @@ function CategoryForm({ open, editing, onClose, onSaved, count }: {
 
 // ---------- Seguridad ----------
 function SecurityCard() {
-  const native = Capacitor.isNativePlatform()
-  const [mode, setMode] = useState<LockMode>(getLockMode)
-  const [device, setDevice] = useState<{ available: boolean; biometry: boolean }>({ available: false, biometry: false })
-  const [pinOpen, setPinOpen] = useState(false)
   const [pwOpen, setPwOpen] = useState(false)
-  const [msg, setMsg] = useState<string | null>(null)
-  useEffect(() => { deviceLockInfo().then(setDevice) }, [])
-
-  async function choose(next: LockMode) {
-    setMsg(null)
-    if (next === mode) return
-    if (next === 'off') { clearLock(); setMode('off'); return }
-    if (next === 'pin') { setPinOpen(true); return }
-    if (!device.available) {
-      setMsg('Tu celular no tiene huella, cara, PIN ni patrón configurado. Actívalo en los ajustes del teléfono.')
-      return
-    }
-    // Se pide una vez para confirmar que funciona
-    if (await unlockWithDevice()) { setDeviceLock(); setMode('device') }
-  }
-
-  const options: { value: LockMode; label: string }[] = [
-    { value: 'off', label: 'No' },
-    ...(native ? [{ value: 'device' as LockMode, label: device.biometry ? 'Huella / cara' : 'Del celular' }] : []),
-    { value: 'pin', label: 'PIN' },
-  ]
-
   return (
     <section data-tour="security">
       <h2 className="section-title">Seguridad</h2>
       <Card className="form">
-        <div className="row-icon">
-          <span className="soft-icon"><Fingerprint size={18} /></span>
-          <div className="grow">
-            <p>Bloquear la app</p>
-            <p className="muted tiny">
-              {native
-                ? 'Al abrirla o al volver después de 30 segundos, te pide tu huella, cara o el bloqueo del celular.'
-                : 'Al abrirla, te pide un PIN.'}
-            </p>
-          </div>
+        <div>
+          <p>Cómo entrar a la app</p>
+          <p className="muted tiny">Se pide al abrirla y al volver después de 30 segundos. Solo aplica a este celular.</p>
         </div>
-        <Segmented<LockMode> value={mode} onChange={choose} options={options} />
-        {mode === 'device' && <p className="muted tiny">Si la huella falla, puedes usar el PIN o patrón de tu celular.</p>}
-        {mode === 'pin' && <button type="button" className="btn soft" onClick={() => setPinOpen(true)}><KeyRound size={16} /> Cambiar PIN</button>}
-        {msg && <p className="error">{msg}</p>}
+        <LockChooser />
       </Card>
       <Card className="plan-list">
         <button type="button" className="plan-row plain" onClick={() => setPwOpen(true)}>
@@ -375,7 +340,6 @@ function SecurityCard() {
           <ChevronRight size={18} className="muted" />
         </button>
       </Card>
-      <PinSheet open={pinOpen} onClose={() => setPinOpen(false)} onSaved={() => { setMode('pin'); setPinOpen(false) }} />
       <ChangePasswordSheet open={pwOpen} onClose={() => setPwOpen(false)} />
     </section>
   )
@@ -420,38 +384,6 @@ function ChangePasswordSheet({ open, onClose }: { open: boolean; onClose: () => 
         <PasswordChecklist value={next} confirm={confirm} />
         {msg && <p className={msg.type}>{msg.text}</p>}
         <button className="btn primary" disabled={busy}>{busy ? 'Guardando…' : 'Cambiar contraseña'}</button>
-      </form>
-    </Sheet>
-  )
-}
-
-function PinSheet({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
-  const [pin, setPin] = useState('')
-  const [pin2, setPin2] = useState('')
-  const [err, setErr] = useState<string | null>(null)
-  useEffect(() => { if (open) { setPin(''); setPin2(''); setErr(null) } }, [open])
-
-  async function save(e: React.FormEvent) {
-    e.preventDefault()
-    if (!/^\d{4,6}$/.test(pin)) return setErr('El PIN debe tener de 4 a 6 números.')
-    if (pin !== pin2) return setErr('Los PIN no coinciden.')
-    await setPinLock(pin)
-    onSaved()
-  }
-  const only = (v: string) => v.replace(/\D/g, '').slice(0, 6)
-
-  return (
-    <Sheet open={open} onClose={onClose} title="PIN de la app">
-      <form className="form" onSubmit={save}>
-        <p className="muted small">Se guarda cifrado y solo en este celular. Si lo olvidas, cierras sesión y vuelves a entrar con tu correo.</p>
-        <Field label="Nuevo PIN (4 a 6 números)">
-          <input type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(only(e.target.value))} />
-        </Field>
-        <Field label="Repite el PIN">
-          <input type="password" inputMode="numeric" autoComplete="off" value={pin2} onChange={(e) => setPin2(only(e.target.value))} />
-        </Field>
-        {err && <p className="error">{err}</p>}
-        <button className="btn primary">Guardar PIN</button>
       </form>
     </Sheet>
   )

@@ -3,6 +3,7 @@ import { ChevronLeft, MailCheck } from "lucide-react";
 import { supabase, isConfigured, RESET_PASSWORD_URL } from "../lib/supabase";
 import { Field, Segmented } from "../components/ui";
 import { Disclaimer, LegalSheet } from "../components/Legal";
+import { CoinLogo } from "../components/CoinLogo";
 import { PasswordChecklist, PasswordField } from "../components/PasswordField";
 import { isStrongPassword } from "../lib/password";
 
@@ -21,7 +22,7 @@ export default function Login() {
 function Brand({ subtitle }: { subtitle: string }) {
   return (
     <div className="login-brand">
-      <img src="/logo.png" alt="Mi Presupuesto" className="brand-logo" />
+      <CoinLogo size={96} />
       <h1>Mi Presupuesto</h1>
       <p className="muted">{subtitle}</p>
     </div>

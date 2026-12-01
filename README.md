@@ -54,7 +54,8 @@ Verde = mejor de lo proyectado · Rosa = peor.
   la app suma el impuesto cobrado y, si quieres, lo agrega automáticamente al rubro donde lo pagas.
 - **Temas**: Claro, Oscuro, Natural (neutros cálidos), Rústico (beige, azul empolvado y pizarra) y Personalizado (eliges fondo, tarjetas, texto y acento).
 - **Guía paso a paso**: la primera vez se muestra un recorrido, y cada pantalla tiene un botón **?** para verlo de nuevo (hecho con [driver.js](https://driverjs.com), licencia MIT).
-- **Bloqueo**: con la huella, cara, PIN o patrón del celular, o con un PIN propio de la app. Se configura por dispositivo y nunca sale del teléfono.
+- **Primer ingreso**: después de iniciar sesión se elige el estilo de colores y cómo entrar a la app en ese celular.
+- **Bloqueo**: sin contraseña, PIN o patrón propios de la app, o huella/rostro del celular (con respaldo del PIN o patrón del teléfono). Se configura por dispositivo y nunca sale del teléfono.
 - **Recordatorios** (opcionales): anotar los movimientos cada día a la hora que elijas, inicio y cierre de mes, y el día 1 las compras planeadas de ese mes. Son notificaciones locales: las programa el celular, sin servidores.
 - **Tus datos**: descarga todo en Excel (una hoja por tabla) o CSV, y elimina tu cuenta con todos sus datos desde Ajustes.
 - **Términos y privacidad** dentro de la app, con el aviso de que es una herramienta de organización y **no** asesoría financiera.

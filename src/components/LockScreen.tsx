@@ -1,34 +1,47 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Delete, Fingerprint } from 'lucide-react'
+import { useState } from 'react'
+import { Fingerprint } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { checkPin, clearLock, unlockWithDevice, type LockMode } from '../lib/lock'
+import { checkPattern, checkPin, clearLock, unlockWithDevice, type LockMode } from '../lib/lock'
+import { CoinLogo } from './CoinLogo'
+import { PatternPad, PinPad } from './LockPads'
 
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del']
+const HINT: Record<Exclude<LockMode, 'off'>, string> = {
+  device: 'Toca el botón y usa tu huella o tu rostro.',
+  pin: 'Escribe tu PIN',
+  pattern: 'Dibuja tu patrón',
+}
 
 export function LockScreen({ mode, onUnlock }: { mode: Exclude<LockMode, 'off'>; onUnlock: () => void }) {
   const [pin, setPin] = useState('')
   const [error, setError] = useState(false)
   const [tries, setTries] = useState(0)
+  const [busy, setBusy] = useState(false)
 
-  const tryDevice = useCallback(async () => {
-    if (await unlockWithDevice()) onUnlock()
-  }, [onUnlock])
+  function fail() {
+    setError(true)
+    setTries((t) => t + 1)
+    setTimeout(() => { setError(false); setPin('') }, 450)
+  }
 
-  // El bloqueo del celular se pide solo al abrir
-  useEffect(() => { if (mode === 'device') tryDevice() }, [mode, tryDevice])
+  // La huella o el rostro se piden SOLO al tocar el botón (no automáticamente)
+  async function tryDevice() {
+    if (busy) return
+    setBusy(true)
+    const ok = await unlockWithDevice()
+    setBusy(false)
+    if (ok) onUnlock()
+  }
 
-  async function press(k: string) {
-    if (k === 'del') { setPin((p) => p.slice(0, -1)); setError(false); return }
-    if (!k || pin.length >= 6) return
-    const next = pin + k
-    setPin(next)
+  async function onPin(v: string) {
+    setPin(v)
     setError(false)
-    if (next.length >= 4 && (await checkPin(next))) return onUnlock()
-    if (next.length === 6) {
-      setError(true)
-      setTries((t) => t + 1)
-      setTimeout(() => setPin(''), 350)
-    }
+    if (v.length >= 4 && (await checkPin(v))) return onUnlock()
+    if (v.length === 6) fail()
+  }
+
+  async function onPattern(seq: number[]) {
+    if (await checkPattern(seq)) onUnlock()
+    else fail()
   }
 
   async function forgot() {
@@ -40,33 +53,23 @@ export function LockScreen({ mode, onUnlock }: { mode: Exclude<LockMode, 'off'>;
 
   return (
     <div className="lock">
-      <img src="/logo.png" alt="" className="brand-logo" />
+      <CoinLogo size={104} />
       <h1>Mi Presupuesto</h1>
+      <p className={`small ${error ? 'neg-text' : 'muted'}`}>
+        {error ? (mode === 'pattern' ? 'Patrón incorrecto' : 'PIN incorrecto') : HINT[mode]}
+      </p>
 
-      {mode === 'device' ? (
-        <>
-          <p className="muted small">Está bloqueada para cuidar tus datos.</p>
-          <button className="btn primary" onClick={tryDevice}><Fingerprint size={18} /> Desbloquear</button>
-        </>
-      ) : (
-        <>
-          <p className={`small ${error ? 'neg-text' : 'muted'}`}>{error ? 'PIN incorrecto' : 'Escribe tu PIN'}</p>
-          <div className={`pin-dots ${error ? 'shake' : ''}`} aria-live="polite">
-            {Array.from({ length: Math.max(4, pin.length) }).map((_, i) => <i key={i} className={i < pin.length ? 'on' : ''} />)}
-          </div>
-          <div className="keypad">
-            {KEYS.map((k, i) => k === '' ? <span key={i} /> : (
-              <button key={i} type="button" className="key" onClick={() => press(k)} aria-label={k === 'del' ? 'Borrar' : k}>
-                {k === 'del' ? <Delete size={20} /> : k}
-              </button>
-            ))}
-          </div>
-        </>
+      {mode === 'device' && (
+        <button className="btn primary" onClick={tryDevice} disabled={busy}>
+          <Fingerprint size={18} /> {busy ? 'Esperando…' : 'Desbloquear'}
+        </button>
       )}
+      {mode === 'pin' && <PinPad value={pin} onChange={onPin} error={error} />}
+      {mode === 'pattern' && <PatternPad onComplete={onPattern} error={error} />}
 
       {(mode === 'device' || tries >= 3) && (
         <button className="link-btn" onClick={forgot}>
-          {mode === 'pin' ? '¿Olvidaste tu PIN? Cerrar sesión' : 'Cerrar sesión'}
+          {mode === 'device' ? 'Cerrar sesión' : `¿Olvidaste tu ${mode === 'pattern' ? 'patrón' : 'PIN'}? Cerrar sesión`}
         </button>
       )}
     </div>

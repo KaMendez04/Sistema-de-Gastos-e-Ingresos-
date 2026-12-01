@@ -58,7 +58,7 @@ const TOURS: Record<string, Step[]> = {
   ],
   '/ajustes': [
     { el: '.theme-grid', title: 'Apariencia', text: 'Elige un tema o crea el tuyo.' },
-    { el: '[data-tour="security"]', title: 'Seguridad', text: 'Bloquea la app con la huella, cara o PIN de tu celular.' },
+    { el: '[data-tour="security"]', title: 'Seguridad', text: 'Elige cómo entrar: sin contraseña, PIN, patrón o huella/rostro. También puedes cambiar tu contraseña.' },
     { el: '[data-tour="reminders"]', title: 'Recordatorios', text: 'Activa avisos para anotar tus gastos, empezar el mes o recordar tus compras planeadas.' },
     { el: '[data-tour="data"]', title: 'Tus datos', text: 'Descárgalos en Excel o CSV cuando quieras, o elimina tu cuenta.' },
     { el: '[data-tour="legal"]', title: 'Términos y privacidad', text: 'Qué se guarda y cómo se protege. Tus datos no se comparten con nadie.' },

@@ -45,10 +45,10 @@ export function LegalSheet({ open, onClose }: { open: boolean; onClose: () => vo
           <li>La app no tiene anuncios ni herramientas de rastreo.</li>
         </ul>
 
-        <h3>5. Huella, cara y PIN</h3>
+        <h3>5. Huella, rostro, PIN y patrón</h3>
         <p>
           Si activas el bloqueo, tu huella o tu cara las revisa tu propio celular. La app solo recibe un “sí” o un “no”;
-          nunca ve ni guarda tus datos biométricos. Si usas un PIN de la app, se guarda cifrado y solo en ese celular.
+          nunca ve ni guarda tus datos biométricos. Si usas un PIN o un patrón de la app, se guarda cifrado y solo en ese celular.
         </p>
 
         <h3>6. Notificaciones</h3>
