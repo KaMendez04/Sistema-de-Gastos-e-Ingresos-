@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications'
-import type { BudgetItem, Category, Projection } from './types'
+import type { BudgetItem, Category, Projection, Subscription, Transaction } from './types'
+import { nextCharge, occurrence } from './subscriptions'
 
 /**
  * Recordatorios locales: los programa el propio celular, no pasan por ningún servidor.
@@ -130,4 +131,45 @@ export function listenNotificationTaps() {
     const route = e.notification.extra?.route
     if (typeof route === 'string') window.location.hash = '#' + route
   })
+}
+
+// ---------- Suscripciones ----------
+const ID_SUBS_FROM = 3000 // 3000–3199
+
+/**
+ * Un aviso por suscripción activa antes de su próximo cobro (o del fin de la prueba gratis).
+ * Se recalcula al abrir la app y cada vez que cambian las suscripciones.
+ */
+export async function syncSubscriptionReminders(subs: Subscription[], txs: Transaction[], formatMoney: (n: number, cur: string) => string) {
+  if (!notificationsSupported()) return
+  await cancel(Array.from({ length: 200 }, (_, i) => ID_SUBS_FROM + i))
+  const now = new Date()
+  const list: LocalNotificationSchema[] = []
+  subs.filter((s) => s.active && s.remind_days >= 0).slice(0, 200).forEach((s, i) => {
+    // Primer cobro futuro sin pagar cuyo aviso todavía no pasó
+    let next = nextCharge(s, txs)
+    for (let k = 0; next && k < 400; k++) {
+      const [y, m, d] = next.date.split('-').map(Number)
+      const at = new Date(y, m - 1, d - s.remind_days, 9, 0, 0)
+      if (at > now) {
+        const when = s.remind_days === 0 ? 'hoy' : s.remind_days === 1 ? 'mañana' : `en ${s.remind_days} días`
+        const trial = s.is_trial && next.date === s.start_date
+        list.push({
+          ...base, id: ID_SUBS_FROM + i,
+          title: trial ? `Tu prueba de ${s.name} termina ${when}` : `${s.name} se cobra ${when}`,
+          body: trial
+            ? `Después se cobrarán ${formatMoney(Number(s.amount), s.currency)}. Si no la quieres, cancélala antes.`
+            : `${formatMoney(Number(s.amount), s.currency)}. Cuando se cobre, regístralo en Compras → Suscripciones.`,
+          schedule: { at, allowWhileIdle: true }, extra: { route: '/compras?tab=subs' },
+        })
+        break
+      }
+      // El aviso de este cobro ya pasó: se busca el siguiente
+      let j = 0
+      while (occurrence(s, j) <= next.date) j++
+      const d2 = occurrence(s, j)
+      next = { date: d2, days: 0, overdue: false }
+    }
+  })
+  if (list.length) await LocalNotifications.schedule({ notifications: list })
 }

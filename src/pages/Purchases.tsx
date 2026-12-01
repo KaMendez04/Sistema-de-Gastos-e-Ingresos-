@@ -1,12 +1,14 @@
-import { useMemo, useState } from 'react'
-import { Check, Plus } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Check, Plus, Trash2 } from 'lucide-react'
 import { useApp } from '../state/AppState'
 import { dateLabel, money, periodLabel, periodOf, yearOf, yearPeriods } from '../lib/format'
 import { itemProjectedRaw, monthSettings, toBase } from '../lib/budget'
-import { saveItem, setProjection } from '../lib/api'
+import { archiveItem, deleteProjections, saveItem, setProjection } from '../lib/api'
 import type { BudgetItem, Transaction } from '../lib/types'
 import { Card, Empty, Field, PageHeader, Segmented, Sheet } from '../components/ui'
 import { TransactionForm, type TxPreset } from '../components/TransactionForm'
+import { SubscriptionsView } from '../components/Subscriptions'
 
 interface Row {
   item: BudgetItem
@@ -18,12 +20,17 @@ interface Row {
 }
 
 type Filter = 'pending' | 'done' | 'all'
+type Tab = 'buys' | 'subs'
 
 export default function Purchases() {
   const { profile, categories, items, projections, transactions, months, period } = useApp()
   const [filter, setFilter] = useState<Filter>('pending')
   const [buy, setBuy] = useState<TxPreset | null>(null)
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<Row | null>(null)
+  const [params, setParams] = useSearchParams()
+  const tab: Tab = params.get('tab') === 'subs' ? 'subs' : 'buys'
+  const setTab = (t: Tab) => setParams(t === 'subs' ? { tab: 'subs' } : {}, { replace: true })
   const year = yearOf(period)
 
   const purchaseCats = categories.filter((c) => c.is_planned_purchases && !c.archived)
@@ -73,8 +80,16 @@ export default function Purchases() {
 
   return (
     <div className="page">
-      <PageHeader title="Compras" subtitle={`Planeadas · ${year}`}
-        right={<button className="icon-btn accent" aria-label="Nueva compra planeada" onClick={() => setAdding(true)}><Plus size={20} /></button>} />
+      <PageHeader title="Compras" subtitle={tab === 'subs' ? 'Lo que se repite' : `Planeadas · ${year}`}
+        right={<button className="icon-btn accent" aria-label={tab === 'subs' ? 'Nueva suscripción' : 'Nueva compra planeada'}
+          data-tour="add" onClick={() => setAdding(true)}><Plus size={20} /></button>} />
+
+      <div data-tour="tabs">
+        <Segmented<Tab> value={tab} onChange={(t) => { setTab(t); setAdding(false) }}
+          options={[{ value: 'buys', label: 'Compras planeadas' }, { value: 'subs', label: 'Suscripciones' }]} />
+      </div>
+
+      {tab === 'subs' ? <SubscriptionsView adding={adding} setAdding={setAdding} /> : <>
 
       {done.length > 0 && (
         <Card className="hero small-hero">
@@ -86,8 +101,8 @@ export default function Purchases() {
         </Card>
       )}
 
-      <Segmented<Filter> value={filter} onChange={setFilter}
-        options={[{ value: 'pending', label: 'Pendientes' }, { value: 'done', label: 'Compradas' }, { value: 'all', label: 'Todas' }]} />
+      <div data-tour="filter"><Segmented<Filter> value={filter} onChange={setFilter}
+        options={[{ value: 'pending', label: 'Pendientes' }, { value: 'done', label: 'Compradas' }, { value: 'all', label: 'Todas' }]} /></div>
 
       {shown.length === 0 && (
         <Empty
@@ -101,7 +116,7 @@ export default function Purchases() {
           const bought = r.txs.length > 0
           const diff = r.projected - r.actual
           return (
-            <Card key={r.item.id + r.period} className="purchase">
+            <Card key={r.item.id + r.period} className="purchase" onClick={() => setEditing(r)}>
               <div className="row-between">
                 <div>
                   <p className="cat-name">{r.item.name}</p>
@@ -112,10 +127,10 @@ export default function Purchases() {
                     {diff >= 0 ? `Ahorraste ${money(diff, cur)}` : `Te pasaste ${money(-diff, cur)}`}
                   </span>
                 ) : (
-                  <button className="btn soft small" onClick={() => setBuy({
+                  <button className="btn soft small" onClick={(e) => { e.stopPropagation(); setBuy({
                     category_id: r.item.category_id, item_id: r.item.id,
                     projectedHint: { amount: r.rawProjected, currency: r.item.currency },
-                  })}>
+                  }) }}>
                     <Check size={14} /> Lo compré
                   </button>
                 )}
@@ -130,44 +145,97 @@ export default function Purchases() {
       </div>
 
       <TransactionForm open={!!buy} onClose={() => setBuy(null)} preset={buy ?? undefined} />
-      <NewPurchase open={adding} onClose={() => setAdding(false)} />
+      <PurchaseForm open={adding || !!editing} editing={editing} onClose={() => { setAdding(false); setEditing(null) }} />
+      </>}
     </div>
   )
 }
 
-function NewPurchase({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { categories, profile, period, reload } = useApp()
+/** Crear o editar una compra planeada (nombre, monto estimado y mes). */
+function PurchaseForm({ open, editing, onClose }: { open: boolean; editing: Row | null; onClose: () => void }) {
+  const { categories, profile, period, projections, reload } = useApp()
   const cats = categories.filter((c) => c.is_planned_purchases && !c.archived)
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('')
   const [month, setMonth] = useState(period.slice(0, 7))
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const planned = !editing || editing.rawProjected > 0
+  const bought = !!editing && editing.txs.length > 0
+  const catName = categories.find((c) => c.id === (editing?.item.category_id ?? cats[0]?.id))?.name ?? 'Compras'
+
+  useEffect(() => {
+    if (!open) return
+    setErr(null)
+    setName(editing?.item.name ?? '')
+    setAmount(editing && editing.rawProjected > 0 ? String(editing.rawProjected) : '')
+    setMonth((editing?.period ?? period).slice(0, 7))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, editing?.item.id, editing?.period])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (!cats[0]) return setErr('Marca alguna categoría como "Compras planeadas" en Ajustes.')
-    if (!name.trim() || !(Number(amount) > 0)) return setErr('Completa el nombre y el monto')
+    if (!editing && !cats[0]) return setErr('Marca alguna categoría como "Compras planeadas" en Ajustes.')
+    const n = Number(amount.replace(',', '.'))
+    if (!name.trim() || (planned && !(n > 0))) return setErr('Completa el nombre y el monto')
     setBusy(true)
     try {
-      const created = await saveItem({ name: name.trim(), category_id: cats[0].id, currency: profile?.base_currency ?? 'CRC', calc_type: 'fixed' })
-      if (created) await setProjection(created.id, `${month}-01`, Number(amount))
+      const newPeriod = `${month}-01`
+      if (!editing) {
+        const created = await saveItem({ name: name.trim(), category_id: cats[0].id, currency: profile?.base_currency ?? 'CRC', calc_type: 'fixed' })
+        if (created) await setProjection(created.id, newPeriod, n)
+      } else {
+        if (name.trim() !== editing.item.name) await saveItem({ name: name.trim() }, editing.item.id)
+        if (planned) {
+          await setProjection(editing.item.id, newPeriod, n)
+          if (newPeriod !== editing.period) await deleteProjections(editing.item.id, [editing.period])
+        }
+      }
       await reload()
-      setName(''); setAmount('')
+      onClose()
+    } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+  }
+
+  async function remove() {
+    if (!editing) return
+    const msg = bought
+      ? `¿Quitar "${editing.item.name}" de tus compras planeadas? Lo que registraste como comprado se queda en Real.`
+      : `¿Eliminar "${editing.item.name}" de tus compras planeadas?`
+    if (!confirm(msg)) return
+    setBusy(true)
+    try {
+      await deleteProjections(editing.item.id, [editing.period])
+      // Si ya no le queda ningún mes planeado ni compras, se oculta el rubro
+      const others = projections.some((p) => p.item_id === editing.item.id && p.period !== editing.period && Number(p.amount) > 0)
+      if (!others && !bought) await archiveItem(editing.item.id)
+      await reload()
       onClose()
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="Nueva compra planeada">
+    <Sheet open={open} onClose={onClose} title={editing ? 'Editar compra' : 'Nueva compra planeada'}>
       <form className="form" onSubmit={submit}>
-        <Field label="¿Qué quieres comprar?"><input value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
-        <Field label={`Monto estimado (${profile?.base_currency})`}>
-          <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" />
-        </Field>
-        <Field label="¿Para qué mes?"><input type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></Field>
+        <Field label="¿Qué quieres comprar?"><input value={name} onChange={(e) => setName(e.target.value)} autoFocus={!editing} /></Field>
+        {planned && (
+          <>
+            <Field label={`Monto estimado (${editing?.item.currency ?? profile?.base_currency})`}>
+              <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="0" />
+            </Field>
+            <Field label="¿Para qué mes?"><input type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></Field>
+          </>
+        )}
+        {editing && (
+          <p className="muted tiny">
+            También la encuentras en <b>Plan → {catName}</b>, en el mes que elegiste. Si cambias el nombre, cambia en todos los meses.
+            {bought ? ' Para cambiar lo que pagaste, edita el movimiento en Real.' : ''}
+          </p>
+        )}
         {err && <p className="error">{err}</p>}
-        <button className="btn primary" disabled={busy}>{busy ? 'Guardando…' : 'Agregar'}</button>
+        <button className="btn primary" disabled={busy}>{busy ? 'Guardando…' : editing ? 'Guardar cambios' : 'Agregar'}</button>
+        {editing && planned && (
+          <button type="button" className="btn ghost danger" disabled={busy} onClick={remove}><Trash2 size={16} /> Eliminar compra</button>
+        )}
       </form>
     </Sheet>
   )

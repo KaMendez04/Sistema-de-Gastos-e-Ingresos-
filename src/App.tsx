@@ -15,7 +15,8 @@ import { LockScreen } from './components/LockScreen'
 import { CoinLogo } from './components/CoinLogo'
 import Setup, { setupDone } from './pages/Setup'
 import { getLockMode, RELOCK_AFTER_MS } from './lib/lock'
-import { syncPurchaseReminders } from './lib/notify'
+import { syncPurchaseReminders, syncSubscriptionReminders } from './lib/notify'
+import { extendHorizonDaily } from './lib/subscriptions'
 import { money, yearOf } from './lib/format'
 
 // Reportes carga los gráficos solo cuando se abre
@@ -62,9 +63,24 @@ function usePurchaseReminders() {
   }, [categories, items, projections, profile, period])
 }
 
+/** Suscripciones: alarga el plan una vez al día y reprograma los avisos de cobro. */
+function useSubscriptionSync() {
+  const { subscriptions, transactions, pastTransactions, profile, reload } = useApp()
+  const extended = useRef(false)
+  useEffect(() => {
+    if (!profile || !subscriptions.length) return
+    if (!extended.current) {
+      extended.current = true
+      extendHorizonDaily(subscriptions).then((changed) => { if (changed) reload() }).catch(() => {})
+    }
+    syncSubscriptionReminders(subscriptions, [...pastTransactions, ...transactions], (n, c) => money(n, c)).catch(() => {})
+  }, [subscriptions, transactions, pastTransactions, profile, reload])
+}
+
 function Shell() {
   const { session, authReady, error } = useApp()
   usePurchaseReminders()
+  useSubscriptionSync()
   // Si se abrió desde el enlace de "Olvidé mi contraseña", primero va la pantalla de contraseña nueva
   const [recovering, setRecovering] = useState(isRecoveryUrl)
   useEffect(() => {

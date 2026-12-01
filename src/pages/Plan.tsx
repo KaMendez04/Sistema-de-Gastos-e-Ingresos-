@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, CopyPlus, Pencil, Plus, Repeat, Settings2 } from 'lucide-react'
+import { ChevronDown, CopyPlus, Pencil, Plus, Repeat, Settings2, Undo2 } from 'lucide-react'
 import { useApp } from '../state/AppState'
 import { useSummary } from '../state/useSummary'
 import { addMonths, currencySymbol, money, periodLabel, yearPeriods, yearOf } from '../lib/format'
@@ -43,6 +43,17 @@ export default function Plan() {
       </button>
       {showSettings && <MonthSettingsCard key={period} />}
 
+      {s.carryIn > 0 && (
+        <Card className="carry-card">
+          <span className="soft-icon"><Undo2 size={18} /></span>
+          <div className="grow">
+            <p>Sobrante de {periodLabel(addMonths(period, -1)).split(' ')[0].toLowerCase()}</p>
+            <p className="muted tiny">Lo que no gastaste ni ahorraste el mes pasado. Se suma a tu dinero de este mes.</p>
+          </div>
+          <strong className="pos-text">+{money(s.carryIn, cur)}</strong>
+        </Card>
+      )}
+
       {s.categories.map((c) => (
         <section key={c.category.id}>
           <div className="section-head">
@@ -71,6 +82,7 @@ export default function Plan() {
       {/* Resumen simplificado */}
       <Card>
         <div className="row-between"><span>Ingresos</span><span>{money(s.income.projected, cur)}</span></div>
+        {s.carryIn > 0 && <div className="row-between"><span>+ Sobrante del mes pasado</span><span>{money(s.carryIn, cur)}</span></div>}
         <div className="row-between"><span>− Gastos</span><span>{money(s.expenses.projected, cur)}</span></div>
         <div className="row-between"><span>− Sobres</span><span>{money(s.allocations.projected, cur)}</span></div>
         <div className="row-between strong" style={{ marginTop: 8, paddingTop: 8, borderTop: '1px dashed var(--border)' }}>
@@ -98,8 +110,9 @@ function PlanRow({ line, period, restOfYear, onEdit }: {
   restOfYear: string[]
   onEdit: () => void
 }) {
-  const { projections, reload } = useApp()
+  const { projections, reload, subscriptions } = useApp()
   const { item } = line
+  const isSub = subscriptions.some((s) => s.item_id === item.id)
   const stored = projections.find((p) => p.item_id === item.id && p.period === period)
   const initial = stored ? String(Number(stored.amount)) : ''
   const [value, setValue] = useState(initial)
@@ -124,7 +137,7 @@ function PlanRow({ line, period, restOfYear, onEdit }: {
     <div className="plan-row">
       <button className="grow left plain" onClick={onEdit}>
         <p>{item.name} <Pencil size={12} className="muted" /></p>
-        <p className="muted tiny">{item.currency}</p>
+        <p className="muted tiny">{item.currency}{isSub && <span className="tag">Suscripción</span>}</p>
       </button>
       <div className="plan-input">
         <span>{hourly ? 'h' : currencySymbol(item.currency)}</span>

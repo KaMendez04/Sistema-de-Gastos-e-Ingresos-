@@ -49,6 +49,9 @@ Verde = mejor de lo proyectado · Rosa = peor.
 
 - **Dos monedas**: por ejemplo, salario en dólares y gastos en moneda local. Cada mes tiene su
   propio tipo de cambio y todo se reporta en la moneda principal.
+- **Sobrante que pasa al mes siguiente**: lo que queda en el colchón real de un mes (no se gastó ni se apartó en sobres) se suma automáticamente al mes siguiente, y sigue pasando mientras no se use. Si un mes cierra en negativo, el siguiente empieza en cero.
+- **Suscripciones** (Compras → Suscripciones): Netflix, gimnasio, iCloud… semanales, mensuales o anuales, incluso pruebas gratis. Se suman solas al Plan, avisan antes de cada cobro, muestran el total al mes y al año, y al registrar el pago comparan contra el precio guardado. En Inicio aparecen los próximos cobros.
+- **Editar compras planeadas**: toca una compra para cambiar nombre, monto o mes, o para eliminarla.
 - **Ingresos por horas**: un rubro puede calcularse como *horas × tarifa*.
 - **Impuesto en factura** (tipo IVA): marca un ingreso como gravable y define el % por mes;
   la app suma el impuesto cobrado y, si quieres, lo agrega automáticamente al rubro donde lo pagas.
@@ -73,7 +76,7 @@ Verde = mejor de lo proyectado · Rosa = peor.
 ### 2. Base de datos
 
 1. Crea un proyecto en Supabase.
-2. Abre **SQL Editor** y ejecuta, en orden, [`0001_init.sql`](supabase/migrations/0001_init.sql) y [`0002_grants.sql`](supabase/migrations/0002_grants.sql) y [`0003_delete_account.sql`](supabase/migrations/0003_delete_account.sql) (permite que cada persona borre su propia cuenta desde la app).
+2. Abre **SQL Editor** y ejecuta, en orden, [`0001_init.sql`](supabase/migrations/0001_init.sql) y [`0002_grants.sql`](supabase/migrations/0002_grants.sql) [`0003_delete_account.sql`](supabase/migrations/0003_delete_account.sql) (permite que cada persona borre su propia cuenta desde la app) y [`0004_subscriptions.sql`](supabase/migrations/0004_subscriptions.sql) (suscripciones).
    Esto crea las tablas, la seguridad por usuario (RLS) y las categorías iniciales que recibe cada cuenta nueva.
 3. En **Authentication → Providers** deja activo *Email*. Si no quieres confirmar correos al registrarte,
    desactiva *Confirm email*.

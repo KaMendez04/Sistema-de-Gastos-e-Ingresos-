@@ -5,12 +5,13 @@
  *   Ingresos (+ impuesto cobrado)                     -> lo que entra
  *   − Gastos comprometidos (obligaciones, metas)      -> Dinero libre
  *   − Sobres (ahorro, emergencias, personales)        -> Colchón libre (remanente)
+ *   + Sobrante del mes anterior (lo que no se gastó ni se ahorró)
  *
  * Para cada rubro se compara lo PROYECTADO contra lo REAL (movimientos).
  * Todo se convierte a la moneda base usando el tipo de cambio del mes.
  */
 import type { BudgetItem, BudgetMonth, Category, Profile, Projection, Transaction, CategoryKind } from './types'
-import { periodOf } from './format'
+import { addMonths, periodOf } from './format'
 
 export interface MonthSettings {
   exchangeRate: number
@@ -47,7 +48,8 @@ export interface MonthSummary {
   expenses: Totals
   free: Totals // ingresos − gastos
   allocations: Totals
-  buffer: Totals // dinero libre − sobres
+  buffer: Totals // dinero libre − sobres (incluye el sobrante del mes anterior)
+  carryIn: number // sobrante que viene del mes anterior
 }
 
 export interface Totals {
@@ -87,6 +89,7 @@ export function summarizeMonth(args: {
   months: BudgetMonth[]
   projections: Projection[]
   transactions: Transaction[]
+  carryIn?: number
 }): MonthSummary {
   const { period, profile, categories, items, months } = args
   const settings = monthSettings(period, months, profile)
@@ -150,8 +153,43 @@ export function summarizeMonth(args: {
   const income = sumKind('income')
   const expenses = sumKind('expense')
   const allocations = sumKind('allocation')
-  const free = { projected: income.projected - expenses.projected, actual: income.actual - expenses.actual }
+  const carryIn = Math.max(0, args.carryIn ?? 0)
+  const free = { projected: income.projected + carryIn - expenses.projected, actual: income.actual + carryIn - expenses.actual }
   const buffer = { projected: free.projected - allocations.projected, actual: free.actual - allocations.actual }
 
-  return { period, settings, categories: lines, taxProjected, taxActual, income, expenses, free, allocations, buffer }
+  return { period, settings, categories: lines, taxProjected, taxActual, income, expenses, free, allocations, buffer, carryIn }
+}
+
+/**
+ * Sobrante que pasa de un mes al siguiente.
+ *
+ * Lo que quedó en el colchón REAL de un mes (lo que entró, menos lo gastado y lo
+ * apartado en sobres) se suma al mes siguiente. Si tampoco se usa, sigue pasando.
+ * Solo pasan los sobrantes: si un mes cerró en negativo, el siguiente empieza en 0.
+ *
+ * Devuelve, para cada mes desde el primer movimiento hasta `until`, cuánto le llega.
+ */
+export function carryOvers(args: {
+  until: string
+  profile: Profile
+  categories: Category[]
+  items: BudgetItem[]
+  months: BudgetMonth[]
+  transactions: Transaction[]
+}): Map<string, number> {
+  const result = new Map<string, number>()
+  if (!args.transactions.length) return result
+  let period = args.transactions.reduce((min, t) => {
+    const p = periodOf(t.occurred_on)
+    return p < min ? p : min
+  }, args.until)
+  let carry = 0
+  // Lo real no depende de lo proyectado, así que no hacen falta las proyecciones
+  while (period <= args.until) {
+    result.set(period, carry)
+    const s = summarizeMonth({ ...args, period, projections: [], carryIn: carry })
+    carry = Math.max(0, s.buffer.actual)
+    period = addMonths(period, 1)
+  }
+  return result
 }

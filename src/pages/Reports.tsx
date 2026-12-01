@@ -77,6 +77,7 @@ function MonthReport() {
           <p className="eyebrow">Colchón real</p>
           <p className={`stat-number ${s.buffer.actual >= 0 ? '' : 'neg-text'}`}>{money(s.buffer.actual, cur, { compact: true })}</p>
           <p className="muted tiny">plan {money(s.buffer.projected, cur, { compact: true })}</p>
+          {s.carryIn > 0 && <p className="muted tiny">incluye {money(s.carryIn, cur, { compact: true })} del mes pasado</p>}
         </Card>
         <Card className="stat">
           <p className="eyebrow">Gastado</p>

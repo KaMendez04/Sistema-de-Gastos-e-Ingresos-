@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
-import type { BudgetItem, BudgetMonth, Category, CustomTheme, Profile, Projection, ThemeName, Transaction } from '../lib/types'
+import type { BudgetItem, BudgetMonth, Category, CustomTheme, Profile, Projection, Subscription, ThemeName, Transaction } from '../lib/types'
 import { applyTheme, resolveTheme } from '../lib/themes'
 import { currentPeriod, yearOf } from '../lib/format'
 
@@ -12,6 +12,11 @@ interface Data {
   months: BudgetMonth[]
   projections: Projection[]
   transactions: Transaction[]
+  /** Movimientos de años anteriores: solo se usan para calcular el sobrante que pasa de mes a mes */
+  pastTransactions: Transaction[]
+  subscriptions: Subscription[]
+  /** false si todavía no se creó la tabla de suscripciones en Supabase (0004_subscriptions.sql) */
+  subscriptionsReady: boolean
 }
 
 interface AppState extends Data {
@@ -27,7 +32,7 @@ interface AppState extends Data {
   setTheme: (t: ThemeName, custom?: CustomTheme | null) => void
 }
 
-const EMPTY: Data = { profile: null, categories: [], items: [], months: [], projections: [], transactions: [] }
+const EMPTY: Data = { profile: null, categories: [], items: [], months: [], projections: [], transactions: [], pastTransactions: [], subscriptions: [], subscriptionsReady: true }
 const Ctx = createContext<AppState | null>(null)
 const THEME_KEY = 'mp.theme'
 
@@ -72,15 +77,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setError(null)
     const from = `${year}-01-01`
     const to = `${year}-12-31`
-    const [p, c, i, m, pr, t] = await Promise.all([
+    const [p, c, i, m, pr, t, past, subs] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', session.user.id).maybeSingle(),
       supabase.from('categories').select('*').order('sort_order'),
       supabase.from('budget_items').select('*').order('sort_order'),
-      supabase.from('budget_months').select('*').gte('period', from).lte('period', to),
+      // Todos los meses: el tipo de cambio e impuesto de meses pasados se necesitan para el sobrante
+      supabase.from('budget_months').select('*'),
       supabase.from('projections').select('*').gte('period', from).lte('period', to),
       supabase.from('transactions').select('*').gte('occurred_on', from).lte('occurred_on', to).order('occurred_on', { ascending: false }),
+      supabase.from('transactions').select('*').lt('occurred_on', from),
+      supabase.from('subscriptions').select('*').order('start_date'),
     ])
-    const firstError = [p, c, i, m, pr, t].find((r) => r.error)?.error
+    const firstError = [p, c, i, m, pr, t, past].find((r) => r.error)?.error
     if (firstError) setError(firstError.message)
     setData({
       profile: (p.data as Profile) ?? null,
@@ -89,6 +97,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       months: (m.data as BudgetMonth[]) ?? [],
       projections: (pr.data as Projection[]) ?? [],
       transactions: (t.data as Transaction[]) ?? [],
+      pastTransactions: (past.data as Transaction[]) ?? [],
+      subscriptions: (subs.data as Subscription[]) ?? [],
+      subscriptionsReady: !subs.error,
     })
     setLoading(false)
   }, [session, year])

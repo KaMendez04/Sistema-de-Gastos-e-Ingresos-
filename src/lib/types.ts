@@ -82,3 +82,21 @@ export interface Transaction {
   description: string | null
   created_at: string
 }
+
+export type Frequency = 'weekly' | 'monthly' | 'yearly'
+
+export interface Subscription {
+  id: string
+  user_id: string
+  item_id: string | null
+  name: string
+  amount: number
+  currency: string
+  frequency: Frequency
+  start_date: string // YYYY-MM-DD: próximo cobro o fin de la prueba gratis
+  is_trial: boolean
+  remind_days: number // -1 = sin aviso
+  active: boolean
+  notes: string | null
+  created_at: string
+}

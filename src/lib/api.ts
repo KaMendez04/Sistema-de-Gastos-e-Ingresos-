@@ -64,3 +64,9 @@ export const archiveCategory = (id: string) => run(supabase.from('categories').u
 
 // ---------- Perfil ----------
 export const updateProfile = (id: string, p: Partial<Profile>) => run(supabase.from('profiles').update(p).eq('id', id))
+
+// ---------- Proyecciones (borrar) ----------
+export const deleteProjections = (itemId: string, periods: string[]) =>
+  periods.length ? run(supabase.from('projections').delete().eq('item_id', itemId).in('period', periods)) : Promise.resolve(null)
+
+export const unarchiveItem = (id: string) => run(supabase.from('budget_items').update({ archived: false }).eq('id', id))

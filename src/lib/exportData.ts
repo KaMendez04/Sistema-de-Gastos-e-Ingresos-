@@ -19,6 +19,8 @@ async function collect() {
     all('profiles', 'id'), all('categories', 'sort_order'), all('budget_items', 'sort_order'),
     all('budget_months', 'period'), all('projections', 'period'), all('transactions', 'occurred_on'),
   ])
+  // Suscripciones (si la tabla todavía no existe, la hoja sale vacía)
+  const subscriptions = await all('subscriptions', 'start_date').catch(() => [] as Record<string, unknown>[])
   const cat = new Map(categories.map((c) => [c.id, c.name as string]))
   const item = new Map(items.map((i) => [i.id, i]))
 
@@ -38,6 +40,12 @@ async function collect() {
     Rubros: items.map((i) => ({
       Categoría: cat.get(i.category_id) ?? '', Rubro: i.name, Moneda: i.currency, Cálculo: i.calc_type === 'hourly' ? 'Por hora' : 'Fijo',
       'Tarifa por hora': i.unit_rate ?? '', 'Lleva impuesto': i.taxable ? 'Sí' : 'No', Archivado: i.archived ? 'Sí' : 'No', Notas: i.notes ?? '',
+    })),
+    Suscripciones: subscriptions.map((s) => ({
+      Nombre: s.name, Monto: s.amount, Moneda: s.currency,
+      Frecuencia: ({ weekly: 'Semanal', monthly: 'Mensual', yearly: 'Anual' } as Record<string, string>)[s.frequency as string] ?? s.frequency,
+      'Próximo cobro / inicio': s.start_date, 'Prueba gratis': s.is_trial ? 'Sí' : 'No',
+      Aviso: Number(s.remind_days) < 0 ? 'Sin aviso' : `${s.remind_days} día(s) antes`, Activa: s.active ? 'Sí' : 'No', Notas: s.notes ?? '',
     })),
     Categorías: categories.map((c) => ({
       Nombre: c.name, Tipo: { income: 'Ingreso', expense: 'Gasto', allocation: 'Sobre' }[c.kind as string] ?? c.kind,

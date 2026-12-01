@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client'
 import {
   ArrowLeftRight, BarChart3, Bell, CalendarDays, ChartColumn, CircleHelp, CopyPlus, Download, Fingerprint, Hand,
   LayoutList, ListChecks, Palette, PiggyBank, Plus, Receipt, Scale, Settings, ShieldCheck, ShoppingBag, Sparkles,
-  Tags, Wallet, type LucideIcon,
+  Tags, Wallet, Layers, Pencil, ListFilter, Repeat, CalendarClock, type LucideIcon,
 } from 'lucide-react'
 
 /**
@@ -19,9 +19,10 @@ const TOURS: Record<string, Step[]> = {
   '/': [
     { title: 'Bienvenida', text: 'Esta app funciona en tres pasos: <b>planeas</b> el mes, <b>registras</b> lo que pasa de verdad y <b>comparas</b>. Te muestro dónde está cada cosa.' },
     { el: '.month-switcher', title: 'El mes', text: 'Todo lo que ves es del mes elegido. Usa las flechas para moverte entre meses.' },
-    { el: '.hero', title: 'Colchón libre', text: 'Es lo que te sobra después de pagar gastos y apartar para ahorros y metas. Arriba ves lo <b>planeado</b>; abajo, lo <b>real</b>.' },
+    { el: '.hero', title: 'Colchón libre', text: 'Es lo que te sobra después de pagar gastos y apartar para ahorros y metas. Arriba ves lo <b>planeado</b>; abajo, lo <b>real</b>. Si un mes no gastas ni ahorras todo, ese sobrante pasa solo al mes siguiente.' },
     { el: '.stats', title: 'Ingresos y gastos', text: 'El total que planeaste recibir y gastar este mes.' },
     { el: '.cat-row', title: 'Tus categorías', text: 'Cada barra compara lo gastado contra lo planeado. <b>Verde</b> = vas mejor que el plan; <b>rojo</b> = te pasaste.' },
+    { el: '[data-tour="upcoming"]', title: 'Próximos cobros', text: 'Tus suscripciones que se cobran en los próximos días.' },
     { el: '.fab', title: 'Registrar algo', text: 'Toca aquí cada vez que te entre o salga dinero.' },
     { el: '.tabbar a[href="#/plan"]', title: 'Plan', text: 'Aquí armas lo proyectado: salario, cuentas, ahorro…' },
     { el: '.tabbar a[href="#/movimientos"]', title: 'Real', text: 'La lista de todo lo que registraste.' },
@@ -34,7 +35,7 @@ const TOURS: Record<string, Step[]> = {
     { title: 'El plan', text: 'Aquí defines lo que <b>esperas</b> que pase este mes. Luego lo comparas con lo real.' },
     { el: '.month-switcher', title: 'Mes', text: 'Cada mes tiene su propio plan.' },
     { el: '.section-head', title: 'Categorías', text: 'Tu plan se divide en categorías: ingresos, obligaciones, metas, ahorro… Puedes crear o cambiar las tuyas en Ajustes.' },
-    { el: '.plan-list', title: 'Rubros', text: 'Cada línea es un rubro con su monto proyectado. Tócalo para editarlo.' },
+    { el: '.plan-list', title: 'Rubros', text: 'Cada línea es un rubro con su monto proyectado. Tócalo para editarlo. Los que dicen <b>Suscripción</b> se llenan solos: cámbialos desde Compras → Suscripciones.' },
     { el: '.month-settings', title: 'Tipo de cambio e impuesto', text: 'Si cobras en otra moneda o pagas un impuesto, ajústalo por mes aquí.' },
     { title: 'Copiar meses', text: 'Al final puedes copiar el plan al siguiente mes para no escribirlo de nuevo.' },
   ],
@@ -45,10 +46,14 @@ const TOURS: Record<string, Step[]> = {
     { el: '.fab', title: 'Agregar', text: 'Registra un ingreso o un gasto. Si lo ligas a un rubro del plan, te dice cuánto te desviaste.' },
   ],
   '/compras': [
-    { title: 'Compras planeadas', text: 'Las cosas que quieres comprar y para cuándo.' },
-    { el: '.small-hero', title: 'Resumen', text: 'Cuánto planeaste y cuánto llevas gastado en compras.' },
-    { el: '.purchase', title: 'Cada compra', text: 'Cuando la compres, márcala y escribe el precio real. Verás si te salió más barata o más cara.' },
-    { el: '[aria-label="Nueva compra planeada"]', title: 'Nueva compra', text: 'Agrega algo que quieras comprar.' },
+    { title: 'Compras', text: 'Aquí van las cosas que planeas comprar y las suscripciones que pagas cada mes o cada año.' },
+    { el: '[data-tour="tabs"]', title: 'Dos secciones', text: '<b>Compras planeadas</b>: algo puntual, como una tablet. <b>Suscripciones</b>: lo que se repite, como Netflix o el gimnasio.' },
+    { el: '.purchase', title: 'Cada compra', text: 'Cuando la compres, toca <b>Lo compré</b> y escribe el precio real: verás si te salió más barata o más cara.' },
+    { el: '.purchase', title: 'Editar una compra', text: '<b>Toca la tarjeta</b> para cambiar el nombre, el monto o el mes, o para eliminarla. También aparece en <b>Plan</b>, dentro de su categoría, y el monto se puede cambiar desde ahí.' },
+    { el: '[data-tour="filter"]', title: 'Filtrar', text: 'Mira las pendientes, las que ya compraste o todas.' },
+    { el: '.subs-summary', title: 'Lo que pagas', text: 'Cuánto suman tus suscripciones al mes y al año.' },
+    { el: '.sub', title: 'Cada suscripción', text: 'Ves cuándo se cobra. Cuando se cobre, toca <b>Registrar pago</b>; si el precio cambió, te lo digo. Tócala para editarla, cancelarla o eliminarla.' },
+    { el: '[data-tour="add"]', title: 'Agregar', text: 'Agrega una compra o una suscripción, según la sección en la que estés. Las suscripciones se suman solas a tu Plan.' },
   ],
   '/reportes': [
     { title: 'Reportes', text: 'Cómo vas contra tu plan.' },
@@ -74,6 +79,8 @@ const ICONS: Record<string, LucideIcon> = {
   'Tipo de cambio e impuesto': ArrowLeftRight, 'Copiar meses': CopyPlus,
   'Lo real': Wallet, 'Movimientos': Receipt, 'Agregar': Plus,
   'Compras planeadas': ShoppingBag, 'Resumen': Sparkles, 'Cada compra': Receipt, 'Nueva compra': Plus,
+  'Dos secciones': Layers, 'Editar una compra': Pencil, 'Filtrar': ListFilter, 'Lo que pagas': Wallet,
+  'Cada suscripción': Repeat, 'Próximos cobros': CalendarClock,
   'Mes o año': CalendarDays, 'Lo clave': Sparkles, 'Gráfico': ChartColumn,
   'Apariencia': Palette, 'Seguridad': Fingerprint, 'Recordatorios': Bell, 'Tus datos': Download,
   'Términos y privacidad': ShieldCheck,

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Settings } from 'lucide-react'
+import { Plus, Settings, Undo2 } from 'lucide-react'
 import { useApp } from '../state/AppState'
 import { useSummary } from '../state/useSummary'
-import { money } from '../lib/format'
+import { addMonths, money, periodLabel } from '../lib/format'
 import { Card, CatIcon, Empty, HelpButton, MonthSwitcher, Progress, Variance } from '../components/ui'
 import { maybeFirstTour } from '../lib/tour'
+import { UpcomingCharges } from '../components/UpcomingCharges'
 import { TransactionForm } from '../components/TransactionForm'
 
 export default function Home() {
@@ -39,6 +40,11 @@ export default function Home() {
         <p className="muted small">
           Real: <strong className={s.buffer.actual >= 0 ? 'pos-text' : 'neg-text'}>{money(s.buffer.actual, cur)}</strong>
         </p>
+        {s.carryIn > 0 && (
+          <p className="carry-chip" data-tour="carry">
+            <Undo2 size={14} /> Incluye {money(s.carryIn, cur)} que te sobró en {periodLabel(addMonths(s.period, -1)).split(' ')[0].toLowerCase()}
+          </p>
+        )}
       </Card>
 
       <div className="stats">
@@ -51,6 +57,8 @@ export default function Home() {
           <p className="stat-number">{money(s.expenses.projected, cur, { compact: true })}</p>
         </Card>
       </div>
+
+      <UpcomingCharges />
 
       {!hasPlan && (
         <Empty
